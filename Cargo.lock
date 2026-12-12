@@ -35,3 +35,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
 ]
+
+[[package]]
+name = "solution_03_1"
+version = "0.1.0"
