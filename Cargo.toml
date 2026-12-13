@@ -10,6 +10,7 @@ members = [
     "04.1",
     "04.2",
     "05.1",
+    "05.2",
 ]
 
 [workspace.dependencies]
