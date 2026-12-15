@@ -15,7 +15,9 @@ members = [
     "06.2",
     "07.1",
     "07.2",
+    "08.1",
 ]
 
 [workspace.dependencies]
 anyhow = "1.0.105"
+regex-lite = "0.1.9"
