@@ -16,8 +16,10 @@ members = [
     "07.1",
     "07.2",
     "08.1",
+    "09.1",
 ]
 
 [workspace.dependencies]
 anyhow = "1.0.105"
+arrayvec = "0.7.9"
 regex-lite = "0.1.9"
