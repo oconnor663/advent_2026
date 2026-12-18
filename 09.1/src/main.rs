@@ -1,3 +1,6 @@
+use arrayvec::ArrayVec;
+use std::collections::HashSet;
+
 const INPUT: &str = include_str!("../../input_09.txt");
 
 const UP: usize = 0;
@@ -12,7 +15,16 @@ enum YesNoMaybe {
     Maybe,
 }
 use YesNoMaybe::*;
-use arrayvec::ArrayVec;
+
+impl YesNoMaybe {
+    fn update(&mut self, other_val: YesNoMaybe) {
+        match (*self, other_val) {
+            (Yes, No) | (No, Yes) => panic!("contradiction!"),
+            (Maybe, _) => {} // no-op
+            (Yes | No, _) => *self = other_val,
+        }
+    }
+}
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 struct Point([YesNoMaybe; 4]);
@@ -67,11 +79,17 @@ fn test_round_trip() {
     }
 }
 
-struct Board(Vec<Vec<Point>>);
+struct Board {
+    points: Vec<Vec<Point>>,
+}
 
 impl Board {
+    fn new() -> Self {
+        Self { points: Vec::new() }
+    }
+
     fn print(&self) {
-        for row in &self.0 {
+        for row in &self.points {
             for &point in row {
                 print!("{}", point.to_letter() as char);
             }
@@ -80,7 +98,7 @@ impl Board {
         println!();
     }
 
-    fn adjacencies(&self, row: usize, col: usize) -> impl Iterator<Item = (usize, usize)> {
+    fn adjacencies(&self, row: usize, col: usize) -> impl Iterator<Item = (usize, usize)> + use<> {
         debug_assert!(row < self.len());
         debug_assert!(col < self[0].len());
         let mut ret = ArrayVec::<_, 4>::new();
@@ -99,27 +117,67 @@ impl Board {
         ret.into_iter()
     }
 
-    // fn infer(&mut self, row: usize, col: usize, )
+    fn infer(&mut self, row: usize, col: usize) {
+        if row != 0 {
+            let above = self[row - 1][col];
+            self[row][col][UP].update(above[DOWN]);
+        }
+        if row != self.len() - 1 {
+            let below = self[row + 1][col];
+            self[row][col][DOWN].update(below[UP]);
+        }
+        if col != 0 {
+            let left = self[row][col - 1];
+            self[row][col][LEFT].update(left[RIGHT]);
+        }
+        if col != self[0].len() - 1 {
+            let right = self[row][col + 1];
+            self[row][col][RIGHT].update(right[LEFT]);
+        }
+        // At this point we've only applied updates forced on us by our neighbors, which means we
+        // haven't learned anything our neighbors don't already know. Now we apply the
+        // zero-or-two-edges constraint. This can discover information our neighbors don't know,
+        // and if so we recurse on them.
+        let mut yeses = 0;
+        let mut nos = 0;
+        let mut maybes = 0;
+        for direction in self[row][col].iter() {
+            match direction {
+                Yes => yeses += 1,
+                No => nos += 1,
+                Maybe => maybes += 1,
+            }
+        }
+        if maybes == 0 {
+            return; // no new info
+        }
+        assert!(yeses <= 2);
+
+        for adj in self.adjacencies(row, col) {
+            dbg!(adj);
+            self[0].clear();
+        }
+    }
 }
 
 impl std::ops::Deref for Board {
     type Target = Vec<Vec<Point>>;
 
     fn deref(&self) -> &Vec<Vec<Point>> {
-        &self.0
+        &self.points
     }
 }
 
 impl std::ops::DerefMut for Board {
     fn deref_mut(&mut self) -> &mut Vec<Vec<Point>> {
-        &mut self.0
+        &mut self.points
     }
 }
 
 fn main() {
     let lines: Vec<&str> = INPUT.lines().collect();
     let side = lines.len();
-    let mut board = Board(Vec::new());
+    let mut board = Board::new();
     // Parse the board.
     for line in &lines {
         let mut row = Vec::new();
@@ -139,6 +197,13 @@ fn main() {
         board[i][0][LEFT] = No;
         assert!(board[i][side - 1][RIGHT] != Yes);
         board[i][side - 1][RIGHT] = No;
+    }
+    // Infer each point at least once. Inference is recursive, so each call might solve many
+    // points.
+    for row in 0..side {
+        for col in 0..side {
+            board.infer(row, col);
+        }
     }
     board.print();
 }
